@@ -104,7 +104,8 @@ struct ECP {
    * @param d - coefficient
    * @param needSort - true = the GaussianECPs are sorted (if done once at the end, speeds up
    * evaluation)
-   * @throws std::invalid_argument if l is outside 0..LIBECPINT_MAX_L or n outside 0..4 (r^-2..r^2)
+   * @throws std::invalid_argument if l is outside 0..LIBECPINT_MAX_L, n outside 0..4 (r^-2..r^2),
+   * or a is not positive
    */
   void addPrimitive(const int n, const int l, const double a, const double d,
                     const bool needSort = true);
@@ -203,7 +204,7 @@ class ECPBasis {
    * @param coords - the [x, y, z] coordinates (in bohr) of the ECP
    * @param filename - path to the ECP file, in MOLPRO format, containing the basis specification
    * @throws std::runtime_error if q is above 118, the file cannot be opened, has no ECP for atom
-   * q, or the ECP's maximum angular momentum exceeds LIBECPINT_MAX_L
+   * q, or the ECP's maximum angular momentum is negative or exceeds LIBECPINT_MAX_L
    */
   void addECP_from_file(const int q, const std::array<double, 3>& coords,
                         const std::string& filename);

@@ -89,6 +89,9 @@ void ECP::addPrimitive(const int n, const int l, const double a, const double d,
   if (n < 0 || n > 4)
     throw std::invalid_argument("libecpint: ECP radial power n = " + std::to_string(n) +
                                 " outside 0..4 (r^(n-2))");
+  if (!(a > 0.0))  // also rejects NaN
+    throw std::invalid_argument("libecpint: ECP exponent " + std::to_string(a) +
+                                " is not positive");
   GaussianECP newEcp(n, l, a, d);
   gaussians.push_back(newEcp);
   N++;
@@ -191,9 +194,9 @@ void ECPBasis::addECP_from_file(const int q, const std::array<double, 3>& coords
     ECP newECP;
     newECP.center_ = coords;
     const int maxl = std::stoi(header[3]);
-    if (maxl > LIBECPINT_MAX_L)
+    if (maxl < 0 || maxl > LIBECPINT_MAX_L)
       throw std::runtime_error("libecpint: ECP for " + atom_name + " in " + filename +
-                               " has lmax " + header[3] + " > LIBECPINT_MAX_L");
+                               " has lmax " + header[3] + " outside 0..LIBECPINT_MAX_L");
     for (int block = 0; block <= maxl; block++) {
       const int l = block == 0 ? maxl : block - 1;
       const int nprims = std::stoi(statements.at(++i));

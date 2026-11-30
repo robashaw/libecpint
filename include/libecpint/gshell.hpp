@@ -88,6 +88,7 @@ struct GaussianShell {
    * Adds a Gaussian primitive to the shell
    * @param exp - the exponent
    * @param c - the contraction coefficient
+   * @throws std::invalid_argument if exp is not positive
    */
   void addPrim(double exp, double c);
 

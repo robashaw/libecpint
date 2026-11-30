@@ -52,6 +52,12 @@ static_assert(4 + 2 * LIBECPINT_MAX_L < sizeof(GAMMA) / sizeof(GAMMA[0]),
 ECPIntegral::ECPIntegral(int maxLB, int maxLU, int deriv, double thresh, unsigned smallGrid,
                          unsigned bigGrid) {
   // Make sure library can perform requested integrals
+  if (maxLB < 0)
+    throw std::invalid_argument("libecpint: basis angular momentum " + std::to_string(maxLB) +
+                                " is negative");
+  if (deriv < 0 || deriv > 2)
+    throw std::invalid_argument("libecpint: derivative order " + std::to_string(deriv) +
+                                " outside 0..2");
   if (maxLB + deriv > LIBECPINT_MAX_L)
     throw std::invalid_argument("libecpint: basis angular momentum " + std::to_string(maxLB) +
                                 " with derivatives of order " + std::to_string(deriv) +
@@ -69,6 +75,7 @@ ECPIntegral::ECPIntegral(int maxLB, int maxLU, int deriv, double thresh, unsigne
   tolerance = thresh;
 
   // Initialise angular and radial integrators
+  maxLU = std::max(maxLU, 0);  // passing a negative maxLU is equivalent to no ECPs
   angInts.init(maxLB + deriv, maxLU);
   angInts.compute();
   type2LB = maxLB + deriv;
@@ -444,6 +451,14 @@ void ECPIntegral::compute_shell_pair(const ECP& U, const GaussianShell& shellA,
   // Construct data that will be reused everywhere, and takes account of derivative shifts
   data.LA = shellA.am() + shiftA;
   data.LB = shellB.am() + shiftB;
+  // The tables built at construction cover only maxLB + deriv and maxLU; beyond them they would be
+  // read out of bounds. Derivatives come here with raised shells, so this checks them too.
+  if (data.LA > type2LB || data.LB > type2LB || U.getL() > type2LU)
+    throw std::invalid_argument(
+        "libecpint: shell pair (l = " + std::to_string(data.LA) + ", " + std::to_string(data.LB) +
+        ") or ECP (l = " + std::to_string(U.getL()) +
+        ") exceeds what the ECPIntegral was constructed for (maxLB + deriv = " +
+        std::to_string(type2LB) + ", maxLU = " + std::to_string(type2LU) + ")");
   data.maxLBasis = data.LA > data.LB ? data.LA : data.LB;
   data.ncartA = (data.LA + 1) * (data.LA + 2) / 2;
   data.ncartB = (data.LB + 1) * (data.LB + 2) / 2;

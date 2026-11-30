@@ -66,6 +66,8 @@ TEST_F(ECPTest, AddPrimOutOfRange) {
   EXPECT_THROW(u.addPrimitive(2, -1, 1.0, 1.0), std::invalid_argument);
   EXPECT_THROW(u.addPrimitive(5, 0, 1.0, 1.0), std::invalid_argument);
   EXPECT_THROW(u.addPrimitive(-1, 0, 1.0, 1.0), std::invalid_argument);
+  EXPECT_THROW(u.addPrimitive(2, 0, 0.0, 1.0), std::invalid_argument);
+  EXPECT_THROW(u.addPrimitive(2, 0, -1.0, 1.0), std::invalid_argument);
   EXPECT_EQ(u.getN(), 6);
 }
 

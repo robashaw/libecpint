@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -46,6 +47,62 @@ const System& ag3() {
 }
 
 }  // namespace
+
+TEST(Api, NegativeMaxLU) {
+  // Downstream users pass negative maxLU to indicate no ECPs, this previously resulted in
+  // buildType2Radials assigning an enormous array and throwing a std::length_error.
+  EXPECT_NO_THROW(libecpint::ECPIntegral(0, -1));
+}
+
+TEST(Api, InvalidConstructorArguments) {
+  EXPECT_THROW(libecpint::ECPIntegral(-1, 2), std::invalid_argument);
+  EXPECT_THROW(libecpint::ECPIntegral(2, 2, -1), std::invalid_argument);
+  EXPECT_THROW(libecpint::ECPIntegral(2, 2, 3), std::invalid_argument);
+}
+
+TEST(Api, ShellPairBeyondConstruction) {
+  // Shells and ECPs above what the ECPIntegral was built for would read past its tables
+  const libecpint::ECPIntegral f(1, 1);  // maxLB = 1, maxLU = 1, deriv = 0
+  const std::array<double, 3> A = {0.0, 0.0, 1.0}, B = {0.0, 1.0, 0.0};
+  double C[3] = {0.0, 0.0, 0.0};
+  libecpint::GaussianShell p(A, 1), d(B, 2);
+  p.addPrim(1.0, 1.0);
+  d.addPrim(1.0, 1.0);
+  libecpint::ECP U1(C), U2(C);
+  U1.addPrimitive(2, 1, 1.0, 1.0);
+  U2.addPrimitive(2, 2, 1.0, 1.0);
+
+  libecpint::TwoIndex<double> values;
+  EXPECT_NO_THROW(f.compute_shell_pair(U1, p, p, values));
+  EXPECT_THROW(f.compute_shell_pair(U1, p, d, values), std::invalid_argument);
+  EXPECT_THROW(f.compute_shell_pair(U2, p, p, values), std::invalid_argument);
+  std::array<libecpint::TwoIndex<double>, 9> derivs;  // p raised to d needs deriv >= 1
+  EXPECT_THROW(f.compute_shell_pair_derivative(U1, p, p, derivs), std::invalid_argument);
+}
+
+TEST(Api, ComputeBeforeInit) {
+  // The compute functions need init, and the derivatives init with deriv at least their order
+  double coords[3] = {0.0, 0.0, 1.0}, exps[1] = {1.0}, coefs[1] = {1.0};
+  int ams[1] = {1}, lens[1] = {1};
+  double ecoords[3] = {0.0, 0.0, 0.0}, eexps[1] = {2.0}, ecoefs[1] = {1.0};
+  int eams[1] = {0}, ens[1] = {2}, elens[1] = {1};
+  libecpint::ECPIntegrator f;
+  f.set_gaussian_basis(1, coords, exps, coefs, ams, lens);
+  f.set_ecp_basis(1, ecoords, eexps, ecoefs, eams, ens, elens);
+  EXPECT_THROW(f.compute_integrals(), std::logic_error);
+
+  f.init(0);
+  double density[9] = {};
+  EXPECT_THROW(f.compute_first_derivs(), std::logic_error);
+  EXPECT_THROW(f.compute_gradient(density), std::logic_error);
+  EXPECT_THROW(f.compute_bfield_derivs(), std::logic_error);
+  f.init(1);
+  EXPECT_THROW(f.compute_second_derivs(), std::logic_error);
+  EXPECT_THROW(f.compute_hessian(density), std::logic_error);
+
+  EXPECT_THROW(f.update_gaussian_basis_coords(2, coords), std::invalid_argument);
+  EXPECT_THROW(f.update_ecp_basis_coords(2, ecoords), std::invalid_argument);
+}
 
 TEST(Api, EcpBasisFromLibrary) {
   const System& sys = ag3();

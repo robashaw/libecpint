@@ -24,6 +24,9 @@
 
 #include "gshell.hpp"
 
+#include <stdexcept>
+#include <string>
+
 namespace libecpint {
 
 GaussianShell::GaussianShell(double* A, const int _l)
@@ -38,6 +41,9 @@ GaussianShell::GaussianShell(const std::array<double, 3>& A, const int _l) : l(_
 }
 
 void GaussianShell::addPrim(const double e, const double c) {
+  if (!(e > 0.0))  // also rejects NaN
+    throw std::invalid_argument("libecpint: basis exponent " + std::to_string(e) +
+                                " is not positive");
   exps.push_back(e);
   coeffs.push_back(c);
   min_exp = e < min_exp ? e : min_exp;

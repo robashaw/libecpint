@@ -1,6 +1,7 @@
 #include "gshell.hpp"
 
 #include <iostream>
+#include <stdexcept>
 
 #include "gtest/gtest.h"
 
@@ -28,6 +29,12 @@ TEST_F(GShellTest, NPrimitive) {
   EXPECT_EQ(gvec[0].nprimitive(), 3);
   gvec[0].addPrim(0.01, 1.4);
   EXPECT_EQ(gvec[0].nprimitive(), 4);
+}
+
+TEST_F(GShellTest, NonPositiveExponent) {
+  EXPECT_THROW(gvec[0].addPrim(0.0, 1.0), std::invalid_argument);
+  EXPECT_THROW(gvec[0].addPrim(-0.5, 1.0), std::invalid_argument);
+  EXPECT_EQ(gvec[0].nprimitive(), 3);
 }
 
 TEST_F(GShellTest, NCartesian) {

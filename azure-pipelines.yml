@@ -73,8 +73,9 @@ jobs:
     displayName: 'Tests'
   - bash: |
       set -euo pipefail
-      # Unset secrets are passed through as the literal "$(CODECOV_TOKEN)", and PRs from forks get none
-      if [[ -z "${CODECOV_TOKEN}" || "${CODECOV_TOKEN}" == '$(CODECOV_TOKEN)' ]]; then
+      # Unset secrets are passed through as the literal macro text, and PRs from forks get none.
+      # Don't write the macro itself here: Azure expands it in the script body too.
+      if [[ -z "${CODECOV_TOKEN}" || "${CODECOV_TOKEN}" == \$\(* ]]; then
         echo "No CODECOV_TOKEN available, skipping the upload"
         exit 0
       fi

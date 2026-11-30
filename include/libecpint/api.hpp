@@ -168,6 +168,7 @@ struct ECPIntegrator {
    * set_gaussian_basis
    *  @param coords  - a stream of cartesian coordinates (in bohr) in xyz order for each shell (size
    * should be 3*nshells)
+   *  @throws std::invalid_argument if nshells does not match the basis
    */
   void update_gaussian_basis_coords(int nshells, const double* coords);
 
@@ -175,18 +176,21 @@ struct ECPIntegrator {
    *  The order of the coordinates must match that when originally specified in
    * set_ecp_basis/set_ecp_basis_from_library
    *
-   *  @param necps - the number of ECPs
+   *  @param necps - the number of ECPs - must match the number in the ECP basis
    *  @param coords - a stream of cartesian coordinates (in bohr) in xyz order for each ECP (size
    * should be 3*necps)
+   *  @throws std::invalid_argument if necps does not match the ECP basis
    */
   void update_ecp_basis_coords(int necps, const double* coords);
 
   /** Initialises the ECPIntegral object, and determines the atom ids for each GaussianShell and
    * ECP. This must be called AFTER the ECP/Gaussian bases are set, but BEFORE calling any of the
-   * compute functions.
+   * compute functions, which otherwise throw std::logic_error, as do the derivative functions
+   * when deriv_ is below their order.
    *
-   * @param deriv_ - the maximum derivative order to be computed; affects whether
-   * compute_first/second_derivs can be called; default 0
+   * @param deriv_ - the maximum derivative order to be computed (0, 1 or 2); affects whether
+   * compute_first/second_derivs can be called; default 0. Values above 2 are capped at 2, and
+   * values below 0 raised to 0
    * @param tol - the tolerance for screening shell pairs; default 1e-12
    * @param radial_tol - the screening tolerance of the radial integrals (0 skips nothing); default
    *  1e-15
@@ -286,6 +290,9 @@ struct ECPIntegrator {
   }
 
  private:
+  /// Throws std::logic_error unless init has been called with deriv >= order
+  void require_init(int order) const;
+
   /// The shell and shell-pair screening for derivatives of order d
   ShellPairScreen screen(int d) const;
 

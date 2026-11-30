@@ -27,6 +27,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 #include "mathutil.hpp"
 
@@ -82,7 +84,10 @@ void ECPIntegrator::set_ecp_basis_from_library(const int necps, const double* co
 }
 
 void ECPIntegrator::update_gaussian_basis_coords(const int nshells, const double* coords) {
-  assert(nshells == shells.size());
+  if (nshells != static_cast<int>(shells.size()))
+    throw std::invalid_argument("libecpint: update_gaussian_basis_coords given " +
+                                std::to_string(nshells) + " shells, but the basis has " +
+                                std::to_string(shells.size()));
 
   for (int i = 0; i < nshells; i++) {
     shells[i].localCenter[0] = coords[3 * i];
@@ -92,7 +97,10 @@ void ECPIntegrator::update_gaussian_basis_coords(const int nshells, const double
 }
 
 void ECPIntegrator::update_ecp_basis_coords(const int necps, const double* coords) {
-  assert(necps == ecps.getN());
+  if (necps != ecps.getN())
+    throw std::invalid_argument("libecpint: update_ecp_basis_coords given " +
+                                std::to_string(necps) + " ECPs, but the basis has " +
+                                std::to_string(ecps.getN()));
 
   for (int i = 0; i < necps; i++)
     ecps.getECP(i).setPos(coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]);
@@ -155,12 +163,21 @@ void ECPIntegrator::init(const int deriv_, const double tol, const double radial
   }
 }
 
+void ECPIntegrator::require_init(const int order) const {
+  if (!ecpint) throw std::logic_error("libecpint: ECPIntegrator::init must be called first");
+  if (deriv < order)
+    throw std::logic_error("libecpint: derivatives of order " + std::to_string(order) +
+                           " need ECPIntegrator::init with deriv >= " + std::to_string(order) +
+                           ", but it was called with " + std::to_string(deriv));
+}
+
 ShellPairScreen ECPIntegrator::screen(const int d) const {
   return ShellPairScreen::from_bounds(screening::shell_ecp_bounds(shells, ecps, d), ecps.getN(),
                                       tolerance);
 }
 
 void ECPIntegrator::compute_integrals() {
+  require_init(0);
   integrals.assign(ncart, ncart, 0.0);
   integrals_loop(
       shells, ecps, screen(0),
@@ -179,7 +196,6 @@ void ECPIntegrator::compute_integrals() {
 
 template <typename Add>
 void ECPIntegrator::first_derivs_loop(Add add) {
-  assert(deriv > 0);
   libecpint::first_derivs_loop(
       shells, ecps, screen(1),
       [&](const ECP& U, const GaussianShell& A, const GaussianShell& B,
@@ -191,7 +207,6 @@ void ECPIntegrator::first_derivs_loop(Add add) {
 
 template <typename Add>
 void ECPIntegrator::second_derivs_loop(Add add) {
-  assert(deriv > 1);
   libecpint::second_derivs_loop(
       shells, ecps, natoms, screen(2),
       [&](const ECP& U, const GaussianShell& A, const GaussianShell& B,
@@ -202,6 +217,7 @@ void ECPIntegrator::second_derivs_loop(Add add) {
 }
 
 void ECPIntegrator::compute_first_derivs() {
+  require_init(1);
   first_derivs.assign(3 * natoms, TwoIndex<double>(ncart, ncart, 0.0));
   first_derivs_loop([&](const int i, const int k, const int l, const double v, const bool mirror) {
     TwoIndex<double>& M = first_derivs[i];
@@ -213,6 +229,7 @@ void ECPIntegrator::compute_first_derivs() {
 // Only the block (k in shell A, l in shell B) of each shell pair with B <= A is calculated; the
 // matrices are symmetric, so for B < A the block also stands for its transpose
 std::vector<double> ECPIntegrator::compute_gradient(const double* density) {
+  require_init(1);
   std::vector<double> gradient(3 * natoms, 0.0);
   first_derivs_loop([&](const int i, const int k, const int l, const double v, const bool mirror) {
     gradient[i] +=
@@ -222,6 +239,7 @@ std::vector<double> ECPIntegrator::compute_gradient(const double* density) {
 }
 
 void ECPIntegrator::compute_second_derivs() {
+  require_init(2);
   const int nhess = (3 * natoms * (3 * natoms + 1)) / 2;
   second_derivs.assign(nhess, TwoIndex<double>(ncart, ncart, 0.0));
   second_derivs_loop([&](const int i, const int k, const int l, const double v, const bool mirror) {
@@ -232,7 +250,7 @@ void ECPIntegrator::compute_second_derivs() {
 }
 
 void ECPIntegrator::compute_bfield_derivs() {
-  assert(deriv > 0);
+  require_init(1);
   bfield_derivs.assign(3, TwoIndex<double>(ncart, ncart, 0.0));
   bfield_derivs_loop(
       shells, ecps,
@@ -253,6 +271,7 @@ void ECPIntegrator::compute_bfield_derivs() {
 }
 
 std::vector<double> ECPIntegrator::compute_hessian(const double* density) {
+  require_init(2);
   // Contracted in the packed order of second_derivs, then unpacked
   std::vector<double> packed((3 * natoms * (3 * natoms + 1)) / 2, 0.0);
   second_derivs_loop([&](const int i, const int k, const int l, const double v, const bool mirror) {

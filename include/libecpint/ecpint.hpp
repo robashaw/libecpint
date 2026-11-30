@@ -98,13 +98,15 @@ class ECPIntegral {
    * Creates an ECP integrator, initialising the radial and angular parts for subsequent
    * calculations.
    * @param maxLB - the maximum angular momentum in the orbital basis
-   * @param maxLU - the maximum angular momentum in the ECP basis
+   * @param maxLU - the maximum angular momentum in the ECP basis; a negative value is treated as 0
+   * (no ECPs, or only local channels)
    * @param deriv - the maximum order of derivative to be calculated (0, 1 or 2; defaults to 0)
    * @param thresh - the screening tolerance of the radial integrals: contributions provably below
    * it are skipped, and 0 skips nothing (defaults to 1e-15)
    * @param smallGrid - unused, kept for compatibility (the radial quadrature rules are fixed)
    * @param bigGrid - unused, kept for compatibility
-   * @throws std::invalid_argument if maxLB + deriv or maxLU exceeds LIBECPINT_MAX_L
+   * @throws std::invalid_argument if maxLB is negative, deriv is outside 0..2, or maxLB + deriv or
+   * maxLU exceeds LIBECPINT_MAX_L
    */
   ECPIntegral(int maxLB, int maxLU, int deriv = 0, double thresh = 1e-15, unsigned smallGrid = 256,
               unsigned bigGrid = 1024);
@@ -158,10 +160,17 @@ class ECPIntegral {
    * corresponding to shellA and cols to shellB, with the Cartesian functions in alpha order e.g.
    * {xxx, xxy, xxz, xyy, xyz, xzz, yyy, yyz, yzz, zzz} l = 3
    *
+   * The shells' angular momenta must not exceed the maxLB this object was constructed with, nor
+   * the ECP's that maxLU. This applies to every compute function. The derivative functions raise
+   * the shells by up to the derivative order, so shells of angular momentum maxLB need the object
+   * constructed with deriv at least that order.
+   *
    * @param U - reference to the ECP to calculate the integral over
    * @param shellA - the first basis shell (rows in values)
    * @param shellB - the second basis shell (cols in values)
    * @param values - reference to TwoIndex array where the results will be stored
+   * @throws std::invalid_argument if a shell (after shiftA, shiftB) exceeds maxLB + deriv or the
+   * ECP exceeds maxLU
    */
   void compute_shell_pair(const ECP& U, const GaussianShell& shellA, const GaussianShell& shellB,
                           TwoIndex<double>& values, int shiftA = 0, int shiftB = 0) const;

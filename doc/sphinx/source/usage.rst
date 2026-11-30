@@ -111,11 +111,15 @@ An ``ECPIntegrator`` is set up in three steps, in this order: the orbital basis,
 +-------------------------+---------------------------------------------------------------------+
 | ``u_lengths``           | number of primitives on each ECP centre                             |
 +-------------------------+---------------------------------------------------------------------+
-| ``deriv_order``         | highest derivative order needed: 0, 1 or 2                          |
+| ``deriv_order``         | highest derivative order needed: 0, 1 or 2 (higher values are       |
+|                         | capped at 2)                                                        |
 +-------------------------+---------------------------------------------------------------------+
 
-``init`` also takes optional screening settings (see Settings_). ECP input is validated: an
-angular momentum or power out of range throws ``std::invalid_argument``.
+``init`` also takes optional screening settings (see Settings_). Input is validated: an ECP
+angular momentum or power out of range, or an exponent that is not positive, throws
+``std::invalid_argument``. Calling a compute
+function before ``init``, or a derivative function after ``init`` with a lower
+``deriv_order``, throws ``std::logic_error``.
 
 Instead of ``set_ecp_basis``, ECPs can be taken from the library supplied with libecpint (see
 `The built-in ECP library`_):
@@ -530,10 +534,13 @@ The ECPIntegral object
    ECPIntegral ecpint(maxLB, maxLU, deriv_order);
 
 where ``maxLB`` and ``maxLU`` are the highest angular momenta in the orbital basis and in the ECPs,
-and ``deriv_order`` the highest derivative order needed (default 0). An optional fourth argument
-is the radial screening tolerance (``radial_tol`` above, default 1e-15). Construct it once and
-reuse it: the constructor builds the angular integral tables. Its compute functions are
-``const``, and can be called concurrently from several threads.
+and ``deriv_order`` the highest derivative order needed (0, 1 or 2; default 0). Every shell and
+ECP passed to its compute functions must be within ``maxLB`` and ``maxLU``; the derivative
+functions raise the shells by up to their order, so shells of angular momentum ``maxLB`` need
+``deriv_order`` at least that order. Otherwise they throw ``std::invalid_argument``. An
+optional fourth argument is the radial screening tolerance (``radial_tol`` above, default
+1e-15). Construct it once and reuse it: the constructor builds the angular integral tables. Its
+compute functions are ``const``, and can be called concurrently from several threads.
 
 Integrals
 ^^^^^^^^^

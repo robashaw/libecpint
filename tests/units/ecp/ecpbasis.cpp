@@ -74,5 +74,7 @@ TEST_F(ECPBasisTest, MissingFileOrAtom) {
   EXPECT_THROW(basis.addECP_from_file(1, {0.0, 0.0, 0.0}, "testbasis.ecp"), std::runtime_error);
   EXPECT_THROW(basis.addECP_from_file(14, {0.0, 0.0, 0.0}, "testbasis_highl.ecp"),
                std::runtime_error);
+  EXPECT_THROW(basis.addECP_from_file(14, {0.0, 0.0, 0.0}, "testbasis_negl.ecp"),
+               std::runtime_error);
   EXPECT_EQ(basis.getN(), 1);
 }

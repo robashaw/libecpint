@@ -1,0 +1,3 @@
+testbasis_negl
+! Header-only ECP with lmax = -1, below the smallest valid lmax of 0.
+ECP,si,10,-1,0;
